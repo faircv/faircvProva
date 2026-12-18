@@ -29,6 +29,27 @@ def job_context(app: Application) -> JobContext:
     return JobContext(title=j.title, description=j.description, requirements=j.requirements, nice_to_have=j.nice_to_have)
 
 
+def explain_error(e: Exception) -> str:
+    """Traduce l'eccezione in un messaggio comprensibile, seguito dal dettaglio tecnico."""
+    raw = f"{type(e).__name__}: {e}"
+    low = raw.lower()
+    if "api key not valid" in low or "api_key_invalid" in low or "permission_denied" in low:
+        why = "Chiave Gemini non valida: controlla GEMINI_API_KEY nel file .env e riavvia il backend."
+    elif "resource_exhausted" in low or "429" in low or "quota" in low:
+        why = "Limite di richieste Gemini raggiunto: aspetta un minuto e riprova."
+    elif "not_found" in low or ("404" in low and "model" in low):
+        why = "Modello Gemini non disponibile: cambia GEMINI_MODEL nel file .env (es. gemini-3.5-flash-lite)."
+    elif "gemini_api_key mancante" in low:
+        why = "Manca la chiave Gemini nel file .env."
+    elif type(e).__name__ == "InvalidToken":
+        why = "Impossibile decifrare il CV: CV_ENCRYPTION_KEY e' cambiata dopo il caricamento. Ricandidati."
+    elif "unavailable" in low or "503" in low or "timeout" in low or "connect" in low:
+        why = "Gemini non raggiungibile in questo momento: controlla la connessione e riprova."
+    else:
+        why = "Errore imprevisto durante l'analisi del CV."
+    return f"{why}\n[dettaglio tecnico] {raw}"[:2000]
+
+
 def process_application(application_id: uuid.UUID, db: Session | None = None) -> None:
     own_session = db is None
     db = db or SessionLocal()
@@ -86,7 +107,7 @@ def process_application(application_id: uuid.UUID, db: Session | None = None) ->
         app = db.get(Application, application_id)
         if app:
             app.status = ApplicationStatus.error
-            app.error_detail = str(e)[:2000]
+            app.error_detail = explain_error(e)
             db.commit()
     finally:
         if own_session:

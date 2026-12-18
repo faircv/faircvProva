@@ -5,8 +5,8 @@
 - Candidatura che ha finito il colloquio ma non ha un esito da GHOSTING_DAYS giorni -> expired,
   il candidato riceve una notifica.
 
-Si lancia a mano con POST /api/v1/system/scheduler/run (comodo per la demo con l'orologio simulato).
-TODO: lanciarlo anche ogni ora in automatico (es. asyncio task in main.py).
+Gira in automatico ogni SCHEDULER_INTERVAL_SECONDS (default 1 ora, vedi main.py) e si puo'
+lanciare a mano con POST /api/v1/system/scheduler/run (comodo per la demo con l'orologio simulato).
 """
 from datetime import timedelta
 
@@ -17,6 +17,14 @@ from ..config import get_settings
 from ..models import Application, ApplicationStatus, JobPosting, JobStatus
 from ..schemas import SchedulerReport
 from . import clock, email
+
+
+def purge_personal_data(db: Session, app: Application) -> None:
+    """Cancella il PDF originale (i dati identificativi) della candidatura."""
+    if app.cv:
+        app.cv.encrypted_pdf = None
+        app.cv.purged_at = clock.now(db)
+    app.data_purged_at = clock.now(db)
 
 WAITING = {ApplicationStatus.interview_pending, ApplicationStatus.interview_in_progress,
            ApplicationStatus.interview_done, ApplicationStatus.revealed}
@@ -47,6 +55,7 @@ def run(db: Session) -> SchedulerReport:
             [ApplicationStatus.interview_done, ApplicationStatus.revealed]))):
         if _aware(app.updated_at) < limit and app.outcome is None:
             app.status = ApplicationStatus.expired
+            purge_personal_data(db, app)
             expired.append(app.id)
             email.send(db, app.candidate_id, "application_expired", f"Candidatura scaduta: {app.job.title}",
                        "Non hai ricevuto un esito entro 30 giorni: la candidatura e' chiusa e i tuoi dati verranno cancellati.")

@@ -50,3 +50,8 @@ export type WsServerMsg =
   | { type: "completed"; content: string }
   | { type: "error"; detail: string };
 export type WsClientMsg = { type: "answer"; content: string };
+
+export interface Clock { now: string; offset_days: number }
+export interface SchedulerReport { suspended_jobs: string[]; expired_applications: string[]; notifications_sent: number }
+export interface Notification { id: string; user_id: string; kind: string; subject: string; body: string; sent_at: string }
+export interface SurveyIn { rating: number; perceived_fairness: number; comment?: string | null }

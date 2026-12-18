@@ -19,6 +19,7 @@ class JobContext(BaseModel):
 # ---------- Anonymizer ----------
 class AnonymizerInput(BaseModel):
     raw_text: str
+    keep_terms: list[str] = Field([], description="Competenze dell'annuncio da non oscurare mai")
 
 
 class RemovedEntity(BaseModel):

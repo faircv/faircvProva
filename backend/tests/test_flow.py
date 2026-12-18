@@ -1,4 +1,6 @@
 """Percorso completo: annuncio -> candidatura -> screening -> colloquio -> graduatoria -> svelamento -> esito."""
+import uuid
+
 import pymupdf
 from fastapi.testclient import TestClient
 
@@ -83,3 +85,46 @@ def test_ghosting_rule():
         c.post(f"{API}/system/clock/advance", headers=auth(adm), json={"days": 31})
         assert job["id"] in c.post(f"{API}/system/scheduler/run", headers=auth(adm)).json()["suspended_jobs"]
         assert job["id"] not in [j["id"] for j in c.get(f"{API}/jobs").json()]
+
+
+def _admin_token() -> str:
+    db = SessionLocal()
+    admin = User(email=f"admin{id(db)}@test.it", full_name="Admin", role=Role.admin, password_hash=hash_password("password123"))
+    db.add(admin)
+    db.commit()
+    token = create_token(admin.id, "admin")
+    db.close()
+    return token
+
+
+def test_expired_application_is_purged_and_survey():
+    with TestClient(app) as c:
+        adm = _admin_token()
+        rec = register(c, "rec3@test.it", "recruiter")
+        cand = register(c, "cand3@test.it", "candidate")
+        job = c.post(f"{API}/jobs", headers=auth(rec), json={"title": "Data", "description": "x", "requirements": ["Python"]}).json()
+        app_id = c.post(f"{API}/jobs/{job['id']}/applications", headers=auth(cand),
+                        files={"cv": ("cv.pdf", make_pdf("Giulia Bianchi esperta Python"), "application/pdf")},
+                        data={"ai_consent": "true"}).json()["id"]
+        detail = c.get(f"{API}/recruiter/applications/{app_id}", headers=auth(rec)).json()
+        assert "Giulia Bianchi" not in detail["anonymized_cv"] and "Python" in detail["anonymized_cv"]
+        with c.websocket_connect(f"{API}/ws/interview/{app_id}?token={cand}") as ws:
+            msg = ws.receive_json()
+            while msg["type"] == "question":
+                ws.send_json({"type": "answer", "content": "ok"})
+                msg = ws.receive_json()
+
+        c.post(f"{API}/system/clock/advance", headers=auth(adm), json={"days": 31})
+        report = c.post(f"{API}/system/scheduler/run", headers=auth(adm)).json()
+        assert app_id in report["expired_applications"]
+        db = SessionLocal()
+        from app.models import Application
+        a = db.get(Application, uuid.UUID(app_id))
+        assert a.cv.encrypted_pdf is None and a.data_purged_at is not None
+        db.close()
+        outbox = c.get(f"{API}/system/outbox", headers=auth(adm)).json()
+        assert any(n["kind"] == "application_expired" for n in outbox)
+
+        body = {"rating": 4, "perceived_fairness": 5, "comment": "Processo chiaro"}
+        assert c.post(f"{API}/applications/{app_id}/survey", headers=auth(cand), json=body).status_code == 204
+        assert c.post(f"{API}/applications/{app_id}/survey", headers=auth(cand), json=body).status_code == 409

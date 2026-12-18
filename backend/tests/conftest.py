@@ -10,3 +10,4 @@ os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_d
 os.environ["GEMINI_API_KEY"] = ""
 os.environ["CV_ENCRYPTION_KEY"] = Fernet.generate_key().decode()
 os.environ["JWT_SECRET"] = "test-secret-che-deve-essere-lungo-almeno-32-byte"
+os.environ["SCHEDULER_INTERVAL_SECONDS"] = "0"

@@ -61,6 +61,7 @@ npm run dev                   # http://localhost:5173
 ```
 
 Utenti di prova: `admin@faircv.it`, `recruiter@faircv.it`, `candidato@faircv.it` (password `password123`).
+Con l'utente admin c'è il **Pannello demo**: orologio simulato (+31 giorni), regola dei 30 giorni ed e-mail simulate.
 
 Senza `GEMINI_API_KEY` il backend usa agenti finti (risposte `[FAKE]`): utile per lavorare sul frontend.
 
@@ -75,8 +76,8 @@ pytest
 |---|---|
 | **Andrea** | `main.py`, `models.py`, `routers/auth.py`, `routers/jobs.py`, `services/scheduler.py`, `services/email.py`, feed XML |
 | **Santolo** | `agents/screener.py`, `agents/interviewer.py`, `agents/orchestrator.py`, `agents/gemini_client.py` |
-| **Giuseppe** | `agents/anonymizer.py` (livelli spaCy e Gemini), `services/storage.py`, cancellazione dati, `routers/recruiter.py` (svelamento + audit) |
-| **Felice** | `frontend/` (pagine, informativa AI, chat, dettaglio recruiter, questionario) |
+| **Giuseppe** | `agents/anonymizer.py` (affinare i 3 livelli), `services/storage.py`, cancellazione dati, `routers/recruiter.py` (svelamento + audit) |
+| **Felice** | `frontend/` (grafica, informativa AI completa, pagina annuncio) |
 
 ## Regole del gruppo
 - Non caricare mai il file `.env` (contiene la chiave Gemini).

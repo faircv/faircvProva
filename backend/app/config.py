@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     cv_encryption_key: str = ""
 
     ghosting_days: int = 30
+    scheduler_interval_seconds: int = 3600  # 0 = scheduler automatico spento
     cors_origins: str = "http://localhost:5173"
 
 

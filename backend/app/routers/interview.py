@@ -14,7 +14,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ..agents import registry
 from ..agents.contracts import ChatTurn, InterviewerInput
-from ..agents.orchestrator import job_context
+from ..agents.orchestrator import explain_error, job_context
 from ..db import SessionLocal
 from ..deps import user_from_token
 from ..models import Application, ApplicationStatus, InterviewMessage, InterviewStatus, MessageSender
@@ -43,9 +43,15 @@ async def interview_ws(ws: WebSocket, application_id: uuid.UUID, token: str):
 
         async def next_turn() -> bool:
             history = [ChatTurn(sender=m.sender.value, content=m.content) for m in session.messages]
-            out = await run_in_threadpool(registry.interviewer().run, InterviewerInput(
-                job=job_context(app), anonymized_cv=app.cv.anonymized_text or "", history=history,
-                max_questions=session.max_questions))
+            try:
+                out = await run_in_threadpool(registry.interviewer().run, InterviewerInput(
+                    job=job_context(app), anonymized_cv=app.cv.anonymized_text or "", history=history,
+                    max_questions=session.max_questions))
+            except Exception as e:  # noqa: BLE001
+                # La risposta del candidato e' gia' salvata: ricaricando la pagina il colloquio riprende da qui.
+                await ws.send_json({"type": "error", "detail": explain_error(e).split("\n")[0]
+                                    + " Ricarica la pagina per continuare il colloquio."})
+                raise WebSocketDisconnect() from e
             db.add(InterviewMessage(session_id=session.id, sender=MessageSender.interviewer, content=out.message))
             if out.is_final:
                 session.status = InterviewStatus.completed

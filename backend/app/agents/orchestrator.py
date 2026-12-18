@@ -39,6 +39,8 @@ def explain_error(e: Exception) -> str:
         why = "Chiave Gemini non valida: controlla GEMINI_API_KEY nel file .env e riavvia il backend."
     elif "resource_exhausted" in low or "429" in low or "quota" in low:
         why = "Limite di richieste Gemini raggiunto: aspetta un minuto e riprova."
+    elif "high demand" in low or "503" in low or "overloaded" in low:
+        why = "I server di Gemini sono sovraccarichi (problema temporaneo di Google): aspetta qualche minuto e premi Riprova."
     elif "not_found" in low or ("404" in low and "model" in low):
         why = "Modello Gemini non disponibile: cambia GEMINI_MODEL nel file .env (es. gemini-3.5-flash-lite)."
     elif "gemini_api_key mancante" in low:

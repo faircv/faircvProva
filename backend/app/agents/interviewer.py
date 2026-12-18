@@ -20,4 +20,5 @@ class GeminiInterviewer:
             f"Domande gia' fatte: {asked} su {data.max_questions}. "
             + ("Ora chiudi il colloquio con la valutazione." if asked >= data.max_questions else "Fai la prossima domanda.")
         )
-        return generate_json(SYSTEM, prompt, InterviewerOutput)
+        # Le domande sono un compito semplice: modello veloce. La valutazione finale usa il modello principale.
+        return generate_json(SYSTEM, prompt, InterviewerOutput, fast=asked < data.max_questions)

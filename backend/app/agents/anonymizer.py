@@ -106,7 +106,7 @@ def level_llm(text: str, removed: Counter[str], keep_terms: list[str]) -> str | 
     from .gemini_client import GeminiError, generate_json
 
     try:
-        res = generate_json(_LLM_SYSTEM, f"CV:\n{text}", _LlmFindings)
+        res = generate_json(_LLM_SYSTEM, f"CV:\n{text}", _LlmFindings, fast=True)
     except GeminiError as e:
         log.warning("Livello Gemini saltato: %s", e)
         return None

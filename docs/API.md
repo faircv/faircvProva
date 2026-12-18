@@ -29,8 +29,9 @@ I tipi TypeScript corrispondenti sono in `frontend/src/api/types.ts`; i modelli 
 |---|---|---|
 | POST | `/jobs/{job_id}/applications` | **multipart**: `cv` (PDF ≤ 5 MB), `ai_consent=true` → `Application` (poi la pipeline parte in background) |
 | GET | `/me/applications` | → `Application[]` |
-| GET | `/applications/{id}` | → `Application {id, job_id, job_title, pseudonym, status, created_at, updated_at, feedback}` |
+| GET | `/applications/{id}` | → `Application {id, job_id, job_title, pseudonym, status, created_at, updated_at, feedback}` (con `status = error`, `feedback` contiene il motivo) |
 | GET | `/applications/{id}/interview` | → `Interview {status, max_questions, messages[]}` |
+| POST | `/applications/{id}/retry` | solo se `status = error`: rilancia l'analisi → `Application` |
 | POST | `/applications/{id}/survey` | `{rating 1-5, perceived_fairness 1-5, comment?}` → 204 |
 
 ## Colloquio (WebSocket)

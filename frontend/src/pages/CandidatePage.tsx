@@ -16,7 +16,7 @@ export default function CandidatePage() {
   useEffect(() => {
     const load = () => api.myApplications().then(setApps).catch(() => {});
     load();
-    const t = setInterval(load, 3000); // aggiorna lo stato mentre gli agenti lavorano
+    const t = setInterval(load, 1500); // aggiorna lo stato mentre gli agenti lavorano
     return () => clearInterval(t);
   }, []);
 
@@ -26,9 +26,17 @@ export default function CandidatePage() {
       {apps.map((a) => (
         <div className="card" key={a.id}>
           <h3>{a.job_title}</h3>
-          <p>Stato: <b>{LABELS[a.status] ?? a.status}</b> ({a.pseudonym})</p>
+          <p>Stato: <b>{LABELS[a.status] ?? a.status}</b> ({a.pseudonym})
+            {["submitted", "anonymizing", "screening"].includes(a.status) && <span className="spinner"> ⏳ di solito meno di un minuto</span>}</p>
           {["interview_pending", "interview_in_progress"].includes(a.status) && <Link to={`/colloquio/${a.id}`}>Vai al colloquio</Link>}
-          {a.feedback && <p><b>Feedback:</b> {a.feedback}</p>}
+          {a.status === "error" ? (
+            <>
+              <p className="error" style={{ whiteSpace: "pre-wrap" }}>{a.feedback}</p>
+              <button onClick={() => api.retry(a.id).then(() => api.myApplications().then(setApps))}>Riprova l'analisi</button>
+            </>
+          ) : (
+            a.feedback && <p><b>Feedback:</b> {a.feedback}</p>
+          )}
           {["rejected", "hired", "not_selected", "expired"].includes(a.status) && <SurveyForm appId={a.id} />}
         </div>
       ))}

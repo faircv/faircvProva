@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ..agents.orchestrator import process_application
 from ..db import get_db
 from ..deps import require_role
-from ..models import Application, CvDocument, FeedbackSurvey, JobPosting, JobStatus, Role, User
+from ..models import Application, ApplicationStatus, CvDocument, FeedbackSurvey, JobPosting, JobStatus, Role, User
 from ..schemas import ApplicationOut, InterviewOut, SurveyIn
 from ..services import clock, storage
 
@@ -24,6 +24,8 @@ def to_out(app: Application) -> ApplicationOut:
         feedback = app.outcome.feedback_text
     elif app.screening and app.status.value == "rejected":
         feedback = app.screening.candidate_feedback
+    elif app.status.value == "error":
+        feedback = app.error_detail
     return ApplicationOut(id=app.id, job_id=app.job_id, job_title=app.job.title, pseudonym=app.pseudonym,
                           status=app.status, created_at=app.created_at, updated_at=app.updated_at, feedback=feedback)
 
@@ -83,6 +85,23 @@ def get_interview(application_id: uuid.UUID, db: Session = Depends(get_db), user
     if not app.interview:
         raise HTTPException(404, "Nessun colloquio per questa candidatura")
     return app.interview
+
+
+@router.post("/applications/{application_id}/retry", response_model=ApplicationOut)
+def retry_application(application_id: uuid.UUID, background: BackgroundTasks, db: Session = Depends(get_db),
+                      user: User = Depends(candidate_only)):
+    """Rilancia l'analisi di una candidatura finita in errore (es. dopo aver corretto la chiave Gemini)."""
+    app = own_application(application_id, db, user)
+    if app.status != ApplicationStatus.error or not app.cv or app.cv.encrypted_pdf is None:
+        raise HTTPException(409, "Si puo' riprovare solo una candidatura in errore")
+    if app.screening:
+        db.delete(app.screening)
+    app.status = ApplicationStatus.submitted
+    app.error_detail = None
+    db.commit()
+    db.refresh(app)
+    background.add_task(process_application, app.id)
+    return to_out(app)
 
 
 @router.post("/applications/{application_id}/survey", status_code=204)

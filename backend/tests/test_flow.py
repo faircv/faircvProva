@@ -128,3 +128,32 @@ def test_expired_application_is_purged_and_survey():
         body = {"rating": 4, "perceived_fairness": 5, "comment": "Processo chiaro"}
         assert c.post(f"{API}/applications/{app_id}/survey", headers=auth(cand), json=body).status_code == 204
         assert c.post(f"{API}/applications/{app_id}/survey", headers=auth(cand), json=body).status_code == 409
+
+
+def test_error_is_explained_and_retry(monkeypatch):
+    from app.agents import registry
+    from app.agents.fakes import FakeScreener
+
+    class Broken:
+        def run(self, data):
+            raise RuntimeError("400 INVALID_ARGUMENT. API key not valid. Please pass a valid API key.")
+
+    with TestClient(app) as c:
+        rec = register(c, "rec4@test.it", "recruiter")
+        cand = register(c, "cand4@test.it", "candidate")
+        jr = c.post(f"{API}/jobs", headers=auth(rec), json={"title": "QA test", "description": "x", "requirements": ["Python"]})
+        assert jr.status_code == 201, jr.text
+        job = jr.json()
+        monkeypatch.setattr(registry, "screener", lambda: Broken())
+        r = c.post(f"{API}/jobs/{job['id']}/applications", headers=auth(cand),
+                        files={"cv": ("cv.pdf", make_pdf("esperto Python"), "application/pdf")},
+                        data={"ai_consent": "true"})
+        assert r.status_code == 201, r.text
+        app_id = r.json()["id"]
+        a = c.get(f"{API}/applications/{app_id}", headers=auth(cand)).json()
+        assert a["status"] == "error" and "Chiave Gemini non valida" in a["feedback"]
+
+        monkeypatch.setattr(registry, "screener", lambda: FakeScreener())
+        assert c.post(f"{API}/applications/{app_id}/retry", headers=auth(cand)).status_code == 200
+        assert c.get(f"{API}/applications/{app_id}", headers=auth(cand)).json()["status"] == "interview_pending"
+        assert c.post(f"{API}/applications/{app_id}/retry", headers=auth(cand)).status_code == 409

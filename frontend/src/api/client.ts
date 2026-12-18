@@ -53,6 +53,7 @@ export const api = {
   },
   myApplications: () => req<Application[]>("/me/applications"),
   interview: (appId: string) => req<Interview>(`/applications/${appId}/interview`),
+  retry: (appId: string) => req<Application>(`/applications/${appId}/retry`, { method: "POST" }),
   survey: (appId: string, body: SurveyIn) =>
     req<void>(`/applications/${appId}/survey`, { method: "POST", body: JSON.stringify(body) }),
 

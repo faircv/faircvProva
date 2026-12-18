@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Application } from "../api/types";
+import SurveyForm from "../components/SurveyForm";
 
 const LABELS: Record<string, string> = {
   submitted: "Inviata", anonymizing: "Anonimizzazione in corso", screening: "Valutazione in corso",
@@ -28,7 +29,7 @@ export default function CandidatePage() {
           <p>Stato: <b>{LABELS[a.status] ?? a.status}</b> ({a.pseudonym})</p>
           {["interview_pending", "interview_in_progress"].includes(a.status) && <Link to={`/colloquio/${a.id}`}>Vai al colloquio</Link>}
           {a.feedback && <p><b>Feedback:</b> {a.feedback}</p>}
-          {/* TODO Felice: questionario di soddisfazione (POST /applications/{id}/survey) dopo l'esito */}
+          {["rejected", "hired", "not_selected", "expired"].includes(a.status) && <SurveyForm appId={a.id} />}
         </div>
       ))}
     </>

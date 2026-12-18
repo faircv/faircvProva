@@ -11,10 +11,14 @@ CV PDF --(PyMuPDF)--> testo --> Anonymizer --> Screener --+--> score < soglia: r
 L'orchestratore (`agents/orchestrator.py`) parte in background dopo l'upload del CV.
 
 ## Anonymizer (Giuseppe)
-- **Input** `AnonymizerInput { raw_text }`
+- **Input** `AnonymizerInput { raw_text, keep_terms }` (`keep_terms` = requisiti dell'annuncio, che non vengono mai oscurati)
 - **Output** `AnonymizerOutput { anonymized_text, removed: [{type, count}], levels_applied: ["regex","spacy","llm"] }`
 - Sostituisce i dati personali con segnaposto: `[PERSON]`, `[EMAIL]`, `[PHONE]`, `[ADDRESS]`, `[DATE_OF_BIRTH]`, `[URL]`, `[OTHER]`.
-- Fatto: livello 1 (regex). Da fare: livello 2 (spaCy `it_core_news_sm`) e livello 3 (Gemini).
+- Livello 1, regex: e-mail, telefoni, URL, codice fiscale, date di nascita ed età.
+- Livello 2, spaCy `it_core_news_sm`: persone (solo nome + cognome, per evitare falsi positivi come "Esperienza") e luoghi.
+- Livello 3, Gemini: segnala gli indizi rimasti (genere, nazionalità, stato civile...). **Non riscrive il CV**: restituisce
+  i frammenti esatti da oscurare e li sostituiamo noi, quindi il modello non può alterare o inventare contenuti.
+- Se spaCy o la chiave Gemini mancano, il livello viene saltato e non compare in `levels_applied`.
 
 ## Screener (Santolo)
 - **Input** `ScreenerInput { job: {title, description, requirements, nice_to_have}, anonymized_cv, threshold }`

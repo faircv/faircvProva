@@ -1,5 +1,6 @@
 import type {
-  AnonymousApplicationDetail, Application, Interview, Job, JobIn, Ranking, RevealOut, TokenOut, User,
+  AnonymousApplicationDetail, Application, Clock, Interview, Job, JobIn, Notification, Ranking, RevealOut,
+  SchedulerReport, SurveyIn, TokenOut, User,
 } from "./types";
 
 const API = "/api/v1";
@@ -52,6 +53,8 @@ export const api = {
   },
   myApplications: () => req<Application[]>("/me/applications"),
   interview: (appId: string) => req<Interview>(`/applications/${appId}/interview`),
+  survey: (appId: string, body: SurveyIn) =>
+    req<void>(`/applications/${appId}/survey`, { method: "POST", body: JSON.stringify(body) }),
 
   recruiterJobs: () => req<Job[]>("/recruiter/jobs"),
   ranking: (jobId: string) => req<Ranking>(`/recruiter/jobs/${jobId}/ranking`),
@@ -60,6 +63,11 @@ export const api = {
     req<RevealOut>(`/recruiter/applications/${appId}/reveal`, { method: "POST", body: JSON.stringify({ reason }) }),
   outcome: (appId: string, decision: "hired" | "not_selected", feedback_text: string) =>
     req<void>(`/recruiter/applications/${appId}/outcome`, { method: "POST", body: JSON.stringify({ decision, feedback_text }) }),
+
+  clock: () => req<Clock>("/system/clock"),
+  advanceClock: (days: number) => req<Clock>("/system/clock/advance", { method: "POST", body: JSON.stringify({ days }) }),
+  runScheduler: () => req<SchedulerReport>("/system/scheduler/run", { method: "POST" }),
+  outbox: () => req<Notification[]>("/system/outbox"),
 };
 
 export function interviewSocket(appId: string): WebSocket {

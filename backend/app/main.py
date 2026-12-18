@@ -1,20 +1,49 @@
+import asyncio
 import logging
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .db import init_db
+from .db import SessionLocal, init_db
 from .routers import applications, auth, interview, jobs, recruiter, system
+from .services import scheduler
 
 logging.basicConfig(level=logging.INFO)
+log = logging.getLogger("faircv")
+
+
+def _run_scheduler_once() -> None:
+    db = SessionLocal()
+    try:
+        report = scheduler.run(db)
+        if report.suspended_jobs or report.expired_applications:
+            log.info("Scheduler 30 giorni: %s", report)
+    finally:
+        db.close()
+
+
+async def _scheduler_loop(interval: int) -> None:
+    """Applica la regola dei 30 giorni ogni `interval` secondi (default: ogni ora)."""
+    while True:
+        try:
+            await asyncio.to_thread(_run_scheduler_once)
+        except Exception:  # noqa: BLE001
+            log.exception("Scheduler fallito")
+        await asyncio.sleep(interval)
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    interval = get_settings().scheduler_interval_seconds
+    task = asyncio.create_task(_scheduler_loop(interval)) if interval > 0 else None
     yield
+    if task:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(title="FairCV API", version="0.1.0", lifespan=lifespan)

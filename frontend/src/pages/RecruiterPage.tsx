@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import type { Job, Ranking } from "../api/types";
+import ApplicationDetail from "../components/ApplicationDetail";
 
 export default function RecruiterPage() {
   const [jobs, setJobs] = useState<Job[]>([]);
@@ -9,6 +10,7 @@ export default function RecruiterPage() {
   const [description, setDescription] = useState("");
   const [requirements, setRequirements] = useState("");
   const [error, setError] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
 
   const load = () => api.recruiterJobs().then(setJobs).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
@@ -41,21 +43,25 @@ export default function RecruiterPage() {
       {jobs.map((j) => (
         <div className="card" key={j.id}>
           <h3>{j.title} <small>({j.status})</small></h3>
-          <button onClick={() => api.ranking(j.id).then(setRanking)}>Graduatoria anonima</button>
+          <button onClick={() => { setSelected(null); api.ranking(j.id).then(setRanking); }}>Graduatoria anonima</button>
           {ranking?.job_id === j.id && (
             <table>
-              <thead><tr><th>#</th><th>Candidato</th><th>Screening</th><th>Colloquio</th><th>Finale</th><th>Stato</th></tr></thead>
+              <thead><tr><th>#</th><th>Candidato</th><th>Screening</th><th>Colloquio</th><th>Finale</th><th>Stato</th><th></th></tr></thead>
               <tbody>
                 {ranking.entries.map((r) => (
                   <tr key={r.application_id}>
                     <td>{r.rank}</td><td>{r.pseudonym}</td><td>{r.screening_score ?? "-"}</td>
                     <td>{r.interview_score ?? "-"}</td><td>{r.final_score ?? "-"}</td><td>{r.status}</td>
+                    <td><button onClick={() => setSelected(r.application_id)}>Dettaglio</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
-          {/* TODO Felice: dettaglio anonimo, pulsante "Svela identita'" (con motivazione) ed esito finale */}
+          {ranking?.job_id === j.id && ranking.entries.length === 0 && <p>Nessun candidato ha ancora superato lo screening.</p>}
+          {ranking?.job_id === j.id && selected && (
+            <ApplicationDetail appId={selected} onChange={() => api.ranking(j.id).then(setRanking)} />
+          )}
         </div>
       ))}
     </>

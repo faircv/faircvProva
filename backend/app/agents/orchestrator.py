@@ -16,7 +16,8 @@ from ..models import (
     ScreeningDecision,
     ScreeningResult,
 )
-from ..services import clock, email, pdf, storage
+from ..services import email, pdf, storage
+from ..services.scheduler import purge_personal_data
 from . import registry
 from .contracts import AnonymizerInput, JobContext, ScreenerInput
 
@@ -26,14 +27,6 @@ log = logging.getLogger(__name__)
 def job_context(app: Application) -> JobContext:
     j = app.job
     return JobContext(title=j.title, description=j.description, requirements=j.requirements, nice_to_have=j.nice_to_have)
-
-
-def purge_personal_data(db: Session, app: Application) -> None:
-    """Cancella il PDF originale (i dati identificativi) di un candidato scartato."""
-    if app.cv:
-        app.cv.encrypted_pdf = None
-        app.cv.purged_at = clock.now(db)
-    app.data_purged_at = clock.now(db)
 
 
 def process_application(application_id: uuid.UUID, db: Session | None = None) -> None:
@@ -48,7 +41,9 @@ def process_application(application_id: uuid.UUID, db: Session | None = None) ->
         app.status = ApplicationStatus.anonymizing
         db.commit()
         raw = pdf.extract_text(storage.decrypt(app.cv.encrypted_pdf))
-        anon = registry.anonymizer().run(AnonymizerInput(raw_text=raw))
+        anon = registry.anonymizer().run(
+            AnonymizerInput(raw_text=raw, keep_terms=app.job.requirements + app.job.nice_to_have)
+        )
         app.cv.anonymized_text = anon.anonymized_text
         app.cv.anonymization_report = anon.model_dump()
 

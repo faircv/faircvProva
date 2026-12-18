@@ -1,0 +1,28 @@
+"""Configurazione letta dal file .env (vedi .env.example nella radice del repository)."""
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=ROOT_DIR / ".env", extra="ignore")
+
+    database_url: str = "postgresql+psycopg://faircv:faircv@localhost:5432/faircv"
+
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+
+    jwt_secret: str = "dev-secret-change-me"
+    jwt_expire_minutes: int = 480
+    cv_encryption_key: str = ""
+
+    ghosting_days: int = 30
+    cors_origins: str = "http://localhost:5173"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

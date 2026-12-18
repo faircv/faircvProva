@@ -4,10 +4,12 @@ Viene lanciato in background dopo il caricamento del CV (POST /jobs/{id}/applica
 Responsabile: Santolo (logica agenti) con Giuseppe (cancellazione dati).
 """
 import logging
+import time
 import uuid
 
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..db import SessionLocal
 from ..models import (
     Application,
@@ -61,12 +63,14 @@ def process_application(application_id: uuid.UUID, db: Session | None = None) ->
         # 1. Anonymizer
         app.status = ApplicationStatus.anonymizing
         db.commit()
+        t0 = time.perf_counter()
         raw = pdf.extract_text(storage.decrypt(app.cv.encrypted_pdf))
         anon = registry.anonymizer().run(
             AnonymizerInput(raw_text=raw, keep_terms=app.job.requirements + app.job.nice_to_have)
         )
         app.cv.anonymized_text = anon.anonymized_text
         app.cv.anonymization_report = anon.model_dump()
+        t1 = time.perf_counter()
 
         # 2. Screener
         app.status = ApplicationStatus.screening
@@ -88,11 +92,13 @@ def process_application(application_id: uuid.UUID, db: Session | None = None) ->
             )
         )
         app.screening_score = res.score
+        t2 = time.perf_counter()
+        log.info("Candidatura %s: anonimizzazione %.1fs, screening %.1fs, totale %.1fs", app.id, t1 - t0, t2 - t1, t2 - t0)
 
         # 3. Esito dello screening
         if passed:
             app.status = ApplicationStatus.interview_pending
-            db.add(InterviewSession(application_id=app.id))
+            db.add(InterviewSession(application_id=app.id, max_questions=get_settings().interview_max_questions))
             email.send(db, app.candidate_id, "interview_invite", f"Colloquio per {app.job.title}",
                        "La tua candidatura ha superato lo screening. Accedi a FairCV per il colloquio in chat.")
         else:

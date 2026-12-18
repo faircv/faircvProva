@@ -33,7 +33,14 @@ L'orchestratore (`agents/orchestrator.py`) parte in background dopo l'upload del
 ## Gemini
 `agents/gemini_client.py` → `generate_json(system, prompt, Schema)`: chiede a Gemini un JSON conforme
 allo schema Pydantic (structured output), lo valida e riprova fino a 2 volte se non è valido.
-Modello configurabile con `GEMINI_MODEL` nel `.env` (default `gemini-3.8-flash`).
+Due modelli, configurabili nel `.env`:
+- `GEMINI_MODEL` (default `gemini-3.8-flash`): screening e valutazione finale del colloquio;
+- `GEMINI_FAST_MODEL` (default `gemini-3.5-flash-lite`): livello 3 dell'anonimizzazione e domande del colloquio.
+
+`GEMINI_THINKING_LEVEL` (default `low`) limita il ragionamento interno del modello, che è la causa principale
+dei tempi lunghi; se un modello non accetta il livello, si usa quello predefinito. Il backend scrive nel log la durata
+di ogni chiamata e di ogni fase (`anonimizzazione Xs, screening Ys`), utile per la verifica dei requisiti sui tempi.
+Il numero di domande del colloquio è `INTERVIEW_MAX_QUESTIONS` (default 4).
 
 ## Modalità senza chiave
 Se `GEMINI_API_KEY` è vuota, `agents/registry.py` usa agenti finti (`agents/fakes.py`) con risposte

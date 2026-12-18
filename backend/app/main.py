@@ -37,6 +37,10 @@ async def _scheduler_loop(interval: int) -> None:
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    # Carico subito il modello spaCy, cosi' la prima candidatura non aspetta qualche secondo in piu'.
+    from .agents.anonymizer import _nlp
+
+    await asyncio.to_thread(_nlp)
     interval = get_settings().scheduler_interval_seconds
     task = asyncio.create_task(_scheduler_loop(interval)) if interval > 0 else None
     yield
